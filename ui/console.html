@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0c10">
+<title>Beam Console</title>
+<style>
+  :root{
+    --bg:#0a0c10; --panel:#141821; --panel2:#1b2130; --line:#252d3d;
+    --txt:#e8edf7; --dim:#7c8798;
+    --amber:#ffb020; --red:#ff3b30; --green:#2ee06a; --blue:#3aa0ff; --cyan:#22d3ee;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;overscroll-behavior:none}
+  #app{display:flex;flex-direction:column;height:100%}
+
+  /* ---------------- status bar ---------------- */
+  #status{display:flex;align-items:center;gap:14px;padding:10px 16px;
+    padding-top:calc(10px + env(safe-area-inset-top));
+    background:linear-gradient(180deg,#11151d,#0c0f15);border-bottom:1px solid var(--line);flex:0 0 auto}
+  #dot{width:12px;height:12px;border-radius:50%;background:#3a4252;flex:0 0 auto;transition:background .2s}
+  #dot.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+  #dot.warn{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+  #car{font-size:15px;font-weight:600;color:var(--dim);letter-spacing:.4px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px}
+
+  .gauge{display:flex;flex-direction:column;justify-content:center;line-height:1;flex:0 0 auto}
+  .gauge .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+  .gauge .unit{font-size:10px;color:var(--dim);margin-top:4px;letter-spacing:1px}
+  #speed{min-width:92px}
+  #gear{align-items:center;min-width:60px}
+  #gear .big{font-size:32px;color:var(--amber)}
+  #rpmwrap{flex:1 1 auto;min-width:80px;display:flex;flex-direction:column;gap:5px;justify-content:center}
+  #rpmbar{height:10px;border-radius:6px;background:#1d2330;overflow:hidden}
+  #rpmfill{height:100%;width:0%;background:linear-gradient(90deg,#2ee06a,#ffb020 72%,#ff3b30);transition:width .08s linear}
+  #rpmlabel{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;letter-spacing:.6px}
+  #fuelwrap{width:112px;flex:0 0 auto;display:flex;flex-direction:column;gap:5px;justify-content:center}
+  #fuelbar{height:10px;border-radius:6px;background:#1d2330;overflow:hidden}
+  #fuelfill{height:100%;width:0%;background:var(--cyan)}
+  #fuelwrap .cap{font-size:10px;color:var(--dim);display:flex;justify-content:space-between;letter-spacing:.6px}
+
+  #lamps{display:flex;gap:5px;flex-wrap:wrap;max-width:250px;flex:0 0 auto}
+  .lamp{--c:#4a5468;font-size:11px;font-weight:800;letter-spacing:.5px;min-width:34px;text-align:center;
+    padding:6px 6px;border-radius:8px;background:#161b26;color:#414a5c;border:1px solid transparent;
+    transition:color .1s,background .1s,box-shadow .1s}
+  .lamp.r{--c:var(--red)} .lamp.a{--c:var(--amber)} .lamp.b{--c:var(--blue)} .lamp.g{--c:var(--green)}
+  .lamp.on{color:#0a0c10;background:var(--c);box-shadow:0 0 14px -2px var(--c);border-color:var(--c)}
+
+  #hdrbtns{display:flex;gap:8px;margin-left:auto;flex:0 0 auto}
+  .hbtn{background:#1b2130;border:1px solid var(--line);color:var(--dim);border-radius:10px;
+    font-size:16px;padding:8px 11px;cursor:pointer;font-family:inherit}
+  .hbtn:active{background:#26303f}
+  .hbtn.on{color:var(--amber);border-color:var(--amber)}
+
+  /* ---------------- buttons ---------------- */
+  #scroll{flex:1 1 auto;overflow-y:auto;overflow-x:hidden;padding:14px 16px 40px;-webkit-overflow-scrolling:touch}
+  .sec{margin-bottom:18px}
+  .sec h2{font-size:11px;font-weight:700;letter-spacing:2px;color:#5d6879;margin:0 0 9px 4px;text-transform:uppercase}
+  /* auto-fit + a max track size keeps every button the same width no matter how
+     many are in the section; centring spreads the short sections evenly */
+  .grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(146px,224px));justify-content:center}
+
+  .btn{position:relative;background:linear-gradient(180deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:16px;padding:14px 12px 13px;min-height:112px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;
+    cursor:pointer;touch-action:none;transition:transform .05s,box-shadow .12s,border-color .12s,background .12s}
+  .btn .ic{font-size:34px;line-height:1;filter:grayscale(.35) brightness(.92)}
+  .btn .lb{font-size:14px;font-weight:600;text-align:center;color:#b6c0d0;line-height:1.25}
+  .btn .sub{font-size:11px;color:#66707f;letter-spacing:.5px;min-height:14px}
+  .btn:active,.btn.down{transform:scale(.955);background:linear-gradient(180deg,#242c3d,#1b2130)}
+  .btn.active{border-color:var(--green);box-shadow:0 0 0 1px var(--green),0 0 22px -4px var(--green)}
+  .btn.active .ic{filter:none}
+  .btn.active .lb{color:#fff}
+  .btn.warn.active{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 0 22px -4px var(--red)}
+  .btn.amber.active{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber),0 0 22px -4px var(--amber)}
+  .btn.blue.active{border-color:var(--blue);box-shadow:0 0 0 1px var(--blue),0 0 22px -4px var(--blue)}
+  .btn.ghost{opacity:.42;border-style:dashed}
+  .btn .x{position:absolute;top:6px;right:9px;font-size:14px;color:#3f4859;display:none}
+  .btn.hide-mode .x{display:block}
+  .btn.hide-mode .x{color:var(--red)}
+  .btn.big{min-height:140px}
+  .btn.big .ic{font-size:44px}
+  .btn.big .lb{font-size:16px}
+
+  #editbar{display:none;padding:10px 16px;background:#2a1f08;border-top:1px solid #4a3a10;
+    font-size:13px;color:#ffd98a;align-items:center;gap:12px;
+    padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+  #editbar.show{display:flex}
+  #editbar button{margin-left:auto;background:#4a3a10;border:0;color:#ffd98a;padding:9px 16px;
+    border-radius:9px;font-size:13px;font-weight:700;font-family:inherit}
+
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(80px);
+    background:#1b2130;border:1px solid var(--line);color:var(--txt);padding:11px 20px;border-radius:12px;
+    font-size:14px;opacity:0;transition:all .25s;pointer-events:none;z-index:50;max-width:80vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast.err{border-color:var(--red);color:#ffb3ae}
+
+  #offline{position:fixed;inset:0;background:rgba(10,12,16,.95);display:none;align-items:center;justify-content:center;
+    flex-direction:column;gap:14px;z-index:60;text-align:center;padding:30px}
+  #offline.show{display:flex}
+  #offline h1{font-size:21px;margin:0;font-weight:700}
+  #offline p{margin:0;color:var(--dim);font-size:14px;line-height:1.65;max-width:470px}
+  #offline code{background:#1b2130;padding:3px 8px;border-radius:6px;color:var(--amber);font-size:13px}
+  #offline button{margin-top:6px;background:var(--panel2);border:1px solid var(--line);color:var(--txt);
+    padding:12px 26px;border-radius:11px;font-size:15px;font-family:inherit}
+
+  @media (max-width:1000px){
+    .gauge .big{font-size:22px}
+    #gear .big{font-size:24px}
+    #car{max-width:88px;font-size:12px}
+    #lamps{max-width:none;gap:3px;flex-wrap:nowrap}
+    .lamp{min-width:25px;font-size:9px;padding:5px 3px;border-radius:6px;letter-spacing:0}
+    #fuelwrap{display:none}
+    #rpmlabel{display:none}
+    #hdrbtns{gap:5px}
+    .hbtn{padding:7px 9px;font-size:14px;border-radius:8px}
+    .grid{grid-template-columns:repeat(auto-fit,minmax(112px,168px));gap:8px}
+    .btn{min-height:88px;border-radius:13px;padding:10px 7px 9px;gap:6px}
+    .btn .ic{font-size:26px}
+    .btn .lb{font-size:11.5px}
+    .btn .sub{font-size:10px;min-height:12px}
+    .btn.big{min-height:104px}
+    .btn.big .ic{font-size:32px}
+    .btn.big .lb{font-size:13px}
+    #scroll{padding:10px 10px 30px}
+    #status{gap:8px;padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top))}
+    .sec h2{margin-bottom:7px}
+  }
+  @media (max-width:640px){
+    #car{display:none}
+    #rpmwrap{display:none}
+    .grid{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div id="status">
+    <div id="dot"></div>
+    <div id="car">—</div>
+
+    <div class="gauge" id="speed"><div class="big">—</div><div class="unit">КМ/Ч</div></div>
+    <div class="gauge" id="gear"><div class="big">—</div><div class="unit">ПЕРЕД.</div></div>
+
+    <div id="rpmwrap">
+      <div id="rpmbar"><div id="rpmfill"></div></div>
+      <div id="rpmlabel">— RPM</div>
+    </div>
+
+    <div id="fuelwrap">
+      <div id="fuelbar"><div id="fuelfill"></div></div>
+      <div class="cap"><span>ТОПЛИВО</span><span id="fuelpct">—</span></div>
+    </div>
+
+    <div id="lamps">
+      <div class="lamp r" id="l-chk">ДВС</div>
+      <div class="lamp a" id="l-abs">ABS</div>
+      <div class="lamp a" id="l-tcs">TCS</div>
+      <div class="lamp b" id="l-pb">P</div>
+      <div class="lamp b" id="l-hb">ФАРЫ</div>
+      <div class="lamp a" id="l-sl">◀</div>
+      <div class="lamp a" id="l-sr">▶</div>
+      <div class="lamp r" id="l-hz">▲</div>
+    </div>
+
+    <div id="hdrbtns">
+      <button class="hbtn" id="b-full" title="Во весь экран">⛶</button>
+      <button class="hbtn" id="b-edit" title="Настроить кнопки">⚙</button>
+    </div>
+  </div>
+
+  <div id="scroll"></div>
+
+  <div id="editbar">
+    <span>Настройка: тапни кнопку, чтобы скрыть или вернуть её</span>
+    <button id="b-done">Готово</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<div id="offline">
+  <h1>Нет связи с компьютером</h1>
+  <p>Планшет не видит игру. Проверь по порядку:<br>
+     1. игра запущена и машина уже заспавнена<br>
+     2. планшет в той же Wi-Fi сети, что и компьютер<br>
+     3. на компьютере один раз запущен <code>РАЗРЕШИТЬ_СЕТЬ.bat</code> от админа</p>
+  <p id="offline-url"></p>
+  <button id="b-retry">Повторить</button>
+</div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   Кнопки консоли.
+   id   - внутренний ключ (запоминается в настройках скрытых кнопок)
+   a    - имя действия BeamNG (то же, что на клавиатуре)
+   kind - 'tap'  : один тап, шлём только нажатие, игра сама переключает
+          'hold' : держим палец: нажал -> down, отпустил -> up
+   need - показывать только если машина это умеет (приходит с сервера)
+   active(st) - подсветить кнопку, когда функция включена
+   ===================================================================== */
+const CATALOG = [
+  { sec:'Зажигание', items:[
+    { id:'ign0',  a:'setIgnitionLevel0',   ic:'🔌', lb:'Выкл',       kind:'tap', active:s=>n(s.ign)===0 },
+    { id:'ign1',  a:'setIgnitionLevel1',   ic:'🔑', lb:'ACC',        kind:'tap', active:s=>n(s.ign)===1 },
+    { id:'ign2',  a:'setIgnitionLevel2',   ic:'🗝️', lb:'Зажигание',  kind:'tap', active:s=>n(s.ign)===2 },
+    { id:'start', a:'activateStarterMotor',ic:'🚀', lb:'СТАРТ',      kind:'hold', big:true, active:s=>n(s.ign)===3 },
+  ]},
+
+  { sec:'Свет', items:[
+    { id:'lights',    a:'toggle_headlights',     ic:'💡', lb:'Фары',      kind:'tap', amber:true,
+      active:s=>n(s.ls)>0, sub:s=>['ВЫКЛ','БЛИЖНИЙ','ДАЛЬНИЙ'][n(s.ls)]||'' },
+    { id:'highbeam',  a:'highbeam',              ic:'🔦', lb:'Моргнуть',  kind:'hold', active:s=>n(s.hb)>0 },
+    { id:'fog',       a:'toggle_foglights',      ic:'🌫️', lb:'Туманки',   kind:'tap', active:s=>n(s.fog)===1 },
+    { id:'underglow', a:'toggle_underglow',      ic:'🌈', lb:'Подсветка', kind:'tap', active:s=>n(s.ug)===1 },
+    { id:'lightbar',  a:'toggle_lightbar_signal',ic:'🚨', lb:'Люстра',    kind:'tap', warn:true,
+      need:'lightbar', active:s=>n(s.lbar)>0 },
+    { id:'lbmode',    a:'toggleLightbarMode',    ic:'🎛️', lb:'Режим люстры', kind:'tap', need:'lightbar' },
+  ]},
+
+  { sec:'Поворотники', items:[
+    { id:'sigl',   a:'toggle_left_signal',  ic:'⬅️', lb:'Левый',    kind:'tap', amber:true, active:s=>n(s.sl)===1 },
+    { id:'hazard', a:'toggle_hazard_signal',ic:'🔺', lb:'АВАРИЙКА', kind:'tap', warn:true, big:true, active:s=>n(s.hz)===1 },
+    { id:'sigr',   a:'toggle_right_signal', ic:'➡️', lb:'Правый',   kind:'tap', amber:true, active:s=>n(s.sr)===1 },
+  ]},
+
+  { sec:'Управление', items:[
+    { id:'horn',      a:'horn',                ic:'📢', lb:'ГУДОК',        kind:'hold', big:true },
+    { id:'handbrake', a:'parkingbrake_toggle', ic:'🅿️', lb:'Ручник',       kind:'tap', blue:true, active:s=>n(s.pb)===1 },
+    { id:'reset',     a:'reset_physics',       ic:'♻️', lb:'Сброс машины', kind:'tap' },
+    { id:'slowmo',    a:'toggle_slow_motion',  ic:'🐌', lb:'Slow-mo',      kind:'tap' },
+  ]},
+
+  { sec:'Камера', items:[
+    { id:'camnext', a:'switch_camera_next', ic:'🎥', lb:'Сменить камеру', kind:'tap' },
+    { id:'lookback',a:'look_back',          ic:'👀', lb:'Смотреть назад', kind:'hold' },
+    { id:'zoomin',  a:'increase_zoom',      ic:'🔍', lb:'Приблизить',     kind:'hold' },
+    { id:'zoomout', a:'decrease_zoom',      ic:'🔎', lb:'Отдалить',       kind:'hold' },
+  ]},
+
+  { sec:'Электроника', items:[
+    { id:'esc',        a:'toggleESCMode',      ic:'🎚️', lb:'ESC / Режимы', kind:'tap', need:'esc' },
+    { id:'diffs',      a:'toggleDiffMode',     ic:'🔒', lb:'Блокировка',   kind:'tap', need:'diffs' },
+    { id:'fourwd',     a:'toggle4WDStatus',    ic:'4️⃣', lb:'4WD',          kind:'tap', need:'fourwd' },
+    { id:'range',      a:'toggleRangeStatus',  ic:'🔽', lb:'Понижайка',    kind:'tap', need:'range' },
+    { id:'twostep',    a:'toggleTwoStep',      ic:'🏁', lb:'Two-step',     kind:'tap', need:'twostep' },
+    { id:'nos',        a:'toggleNitrousOxide', ic:'💨', lb:'Закись азота', kind:'tap', need:'nos' },
+    { id:'linelock',   a:'toggleLineLock',     ic:'🛞', lb:'Line lock',    kind:'tap', need:'linelock' },
+    { id:'transbrake', a:'toggleTransbrake',   ic:'⚙️', lb:'Transbrake',   kind:'tap', need:'transbrake' },
+  ]},
+
+  { sec:'Круиз-контроль', items:[
+    { id:'ccset', a:'set_cc_speed',      ic:'✅', lb:'SET',       kind:'tap', need:'cruise' },
+    { id:'ccres', a:'reset_cc_speed',    ic:'▶️', lb:'RES',       kind:'tap', need:'cruise' },
+    { id:'ccup',  a:'increase_cc_speed', ic:'➕', lb:'+ 1 км/ч',  kind:'tap', need:'cruise' },
+    { id:'ccdn',  a:'decrease_cc_speed', ic:'➖', lb:'− 1 км/ч',  kind:'tap', need:'cruise' },
+    { id:'ccoff', a:'disable_cc',        ic:'⛔', lb:'OFF',       kind:'tap', need:'cruise' },
+  ]},
+];
+
+/* ===================== helpers ===================== */
+const $ = id => document.getElementById(id);
+const n = v => (typeof v === 'number' ? v : (v === true ? 1 : 0));
+const arr = v => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
+const HIDE_KEY = 'beamconsole.hidden.v1';
+
+let hidden = new Set();
+try { hidden = new Set(JSON.parse(localStorage.getItem(HIDE_KEY) || '[]')); } catch(e){}
+const saveHidden = () => { try { localStorage.setItem(HIDE_KEY, JSON.stringify([...hidden])); } catch(e){} };
+
+let editMode = false;
+let lastAvail = new Set();
+let lastExtras = [];
+let failures = 0;
+let builtKey = null;
+
+function toast(msg, isErr){
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { t.className = ''; }, isErr ? 3200 : 1500);
+}
+
+function prettify(name){
+  let s = String(name).replace(/^.*__/, '');
+  s = s.replace(/[_-]+/g, ' ').replace(/([a-z0-9])([A-Z])/g, '$1 $2').trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function prettyCar(name){
+  const s = String(name).replace(/[_-]+/g, ' ').trim();
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/* ===================== grid ===================== */
+function defOf(id){
+  if (id.startsWith('x_')){
+    const e = lastExtras.find(x => 'x_' + x.id === id);
+    return e ? { id, a:e.id, ic:'🔘', lb:e.title || prettify(e.id), kind:'tap' } : null;
+  }
+  for (const g of CATALOG) for (const b of g.items) if (b.id === id) return b;
+  return null;
+}
+
+function buildAll(){
+  const scroll = $('scroll');
+  scroll.innerHTML = '';
+
+  for (const group of CATALOG){
+    const items = group.items.filter(b => !b.need || lastAvail.has(b.need));
+    if (items.length) scroll.appendChild(buildSection(group.sec, items, false));
+  }
+
+  if (lastExtras.length){
+    scroll.appendChild(buildSection('Особенности этой машины',
+      lastExtras.map(e => ({ id:'x_'+e.id, a:e.id, ic:'🔘', lb:e.title || prettify(e.id), kind:'tap' })), false));
+  }
+
+  const hid = [];
+  for (const g of CATALOG) for (const b of g.items) if (hidden.has(b.id)) hid.push(b);
+  for (const e of lastExtras) if (hidden.has('x_'+e.id)) hid.push({ id:'x_'+e.id, a:e.id, ic:'🔘', lb:e.title || prettify(e.id), kind:'tap' });
+  if (hid.length) scroll.appendChild(buildSection('Скрытые', hid, true));
+
+  if (editMode) scroll.querySelectorAll('.btn').forEach(x => x.classList.add('hide-mode'));
+}
+
+function buildSection(title, items, ghost){
+  const sec = document.createElement('div');
+  sec.className = 'sec';
+  const h = document.createElement('h2');
+  h.textContent = title;
+  sec.appendChild(h);
+  const grid = document.createElement('div');
+  grid.className = 'grid';
+  for (const b of items) grid.appendChild(makeButton(b, ghost));
+  sec.appendChild(grid);
+  return sec;
+}
+
+function makeButton(def, ghost){
+  const el = document.createElement('div');
+  el.className = 'btn' + (def.big ? ' big' : '') + (ghost ? ' ghost' : '');
+  el.dataset.id = def.id;
+  el.innerHTML = '<span class="x">✕</span><span class="ic">' + def.ic + '</span>'
+               + '<span class="lb"></span>' + (def.sub ? '<span class="sub"></span>' : '');
+
+  let down = false;
+
+  const send = (v, keepalive) => fetch(
+    'api/press?act=' + encodeURIComponent(def.a) + '&v=' + v,
+    { cache:'no-store', keepalive: !!keepalive }
+  ).catch(() => {});
+
+  el.addEventListener('pointerdown', e => {
+    if (editMode){ e.preventDefault(); return; }
+    e.preventDefault();
+    if (down) return;
+    down = true;
+    el.classList.add('down');
+    send(1);
+    if (def.kind === 'tap') setTimeout(() => { el.classList.remove('down'); down = false; }, 110);
+  });
+
+  const release = () => {
+    if (editMode) return;
+    if (!down) return;
+    down = false;
+    el.classList.remove('down');
+    if (def.kind === 'hold') send(0, true);
+  };
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+  el.addEventListener('pointerleave', release);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+
+  el.addEventListener('click', e => {
+    if (!editMode) return;
+    e.preventDefault();
+    if (hidden.has(def.id)) hidden.delete(def.id); else hidden.add(def.id);
+    saveHidden();
+    buildAll();
+  });
+
+  return el;
+}
+
+/* ===================== render ===================== */
+function paint(st, live){
+  const kmh = Math.round(Math.abs(n(st.spd)) * 3.6);
+  $('speed').firstElementChild.textContent = live ? kmh : '—';
+
+  const g = n(st.gear);
+  $('gear').firstElementChild.textContent = !live ? '—' : (g < 0 ? 'R' : (g === 0 ? 'N' : String(g)));
+
+  const rpm = Math.max(0, Math.round(n(st.rpm)));
+  $('rpmfill').style.width = Math.min(100, rpm / 80) + '%';
+  $('rpmlabel').textContent = live ? rpm + ' RPM' : '— RPM';
+
+  const fuel = Math.max(0, Math.min(1, n(st.fuel)));
+  $('fuelfill').style.width = (fuel * 100).toFixed(0) + '%';
+  $('fuelfill').style.background = fuel < 0.12 ? 'var(--red)' : 'var(--cyan)';
+  $('fuelpct').textContent = live ? (fuel * 100).toFixed(0) + '%' : '—';
+
+  lamp('l-chk', live && n(st.chk) > 0);
+  lamp('l-abs', live && n(st.hasabs) > 0 && n(st.absv) > 0);
+  lamp('l-tcs', live && n(st.hasesc) > 0 && (n(st.escv) > 0 || n(st.tcsv) > 0));
+  lamp('l-pb',  live && n(st.pb) > 0);
+  lamp('l-hb',  live && n(st.hb) > 0);
+  lamp('l-sl',  live && n(st.sl) > 0);
+  lamp('l-sr',  live && n(st.sr) > 0);
+  lamp('l-hz',  live && n(st.hz) > 0);
+
+  $('scroll').querySelectorAll('.btn').forEach(el => {
+    const def = defOf(el.dataset.id);
+    if (!def) return;
+    el.querySelector('.lb').textContent = def.lb;
+    if (def.sub) el.querySelector('.sub').textContent = live ? (def.sub(st) || '') : '';
+    el.classList.toggle('active', live && typeof def.active === 'function' ? !!def.active(st) : false);
+    el.classList.toggle('warn', !!def.warn);
+    el.classList.toggle('amber', !!def.amber);
+    el.classList.toggle('blue', !!def.blue);
+  });
+}
+const lamp = (id, on) => $(id).classList.toggle('on', !!on);
+
+/* ===================== polling ===================== */
+async function poll(){
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const r = await fetch('api/poll', { cache:'no-store', signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!r.ok) throw new Error('http ' + r.status);
+    const d = await r.json();
+
+    failures = 0;
+    $('offline').classList.remove('show');
+
+    const live   = !!d.live;
+    const avail  = new Set(arr(d.avail).map(String));
+    const extras = arr(d.extra).filter(x => x && x.id).map(x => ({ id:String(x.id), title:x.title || '' }));
+
+    const key = [...avail].sort().join(',') + '|' + extras.map(e => e.id).join(',') + '|' + (d.car || '');
+    if (key !== builtKey){
+      builtKey = key;
+      lastAvail = avail;
+      lastExtras = extras;
+      buildAll();
+    }
+
+    $('car').textContent = (d.name || (d.car ? prettyCar(d.car) : '')) || (live ? 'машина' : 'нет машины');
+    $('dot').className = live ? 'on' : 'warn';
+
+    paint(d.st || {}, live);
+  } catch (err){
+    failures++;
+    $('dot').className = 'warn';
+    if (failures >= 2){
+      $('offline').classList.add('show');
+      $('offline-url').innerHTML = 'Адрес этой страницы: <code>' + location.host + '</code>';
+    }
+  }
+  setTimeout(poll, failures > 0 ? 1200 : 250);
+}
+
+/* ===================== header ===================== */
+function setEdit(on){
+  editMode = on;
+  $('b-edit').classList.toggle('on', on);
+  $('editbar').classList.toggle('show', on);
+  $('scroll').querySelectorAll('.btn').forEach(x => x.classList.toggle('hide-mode', on));
+}
+$('b-edit').addEventListener('click', () => setEdit(!editMode));
+$('b-done').addEventListener('click', () => setEdit(false));
+$('b-retry').addEventListener('click', () => { failures = 0; $('offline').classList.remove('show'); poll(); });
+
+$('b-full').addEventListener('click', () => {
+  const el = document.documentElement;
+  if (!document.fullscreenElement){
+    (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
+  } else {
+    (document.exitFullscreen || document.webkitExitFullscreen || function(){}).call(document);
+  }
+});
+
+/* держим экран планшета включённым, пока открыта консоль */
+async function grabWakeLock(){
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch(e){}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible'){ grabWakeLock(); poll(); }
+});
+
+buildAll();
+poll();
+grabWakeLock();
+</script>
+</body>
+</html>

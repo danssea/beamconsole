@@ -1,0 +1,9 @@
+{
+  "name": "Beam Console",
+  "title": "Beam Console",
+  "version": "1.0.0",
+  "authors": "Sol",
+  "description": "Tablet button console (Stream Deck style) for your car. Open http://<pc-ip>:8099/ on a tablet in the same Wi-Fi. Buttons adapt to the current car: headlights, hazard, indicators, horn, ignition, plus lightbar / ESC / diff lock / nitrous and anything else the car actually has.",
+  "date": "2026-10-16",
+  "tagid": "beamconsole"
+}
