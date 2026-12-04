@@ -54,5 +54,6 @@ shots/                      скриншоты
 
 ## Ссылки
 
-- Telegram: [@dsanetwork](https://t.me/dsanetwork)
+- Telegram-канал: [@dsanetwork](https://t.me/dsanetwork)
+- Telegram-бот: [@DSA_network_bot](https://t.me/DSA_network_bot)
 - Лицензия: [MIT](LICENSE) — используй, меняй, распространяй.
