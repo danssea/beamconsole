@@ -51,3 +51,8 @@ mock/serve.py               заглушка сервера
 test/                       тесты
 shots/                      скриншоты
 ```
+
+## Ссылки
+
+- Telegram: [@dsanetwork](https://t.me/dsanetwork)
+- Лицензия: [MIT](LICENSE) — используй, меняй, распространяй.
